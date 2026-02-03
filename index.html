@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CLAUDE.md Editor</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      --bg-primary: #0d1117;
+      --bg-secondary: #161b22;
+      --bg-tertiary: #21262d;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --border-color: #30363d;
+      --accent: #58a6ff;
+      --accent-hover: #79c0ff;
+      --success: #3fb950;
+      --warning: #d29922;
+    }
+
+    body.light-theme {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f6f8fa;
+      --bg-tertiary: #eaeef2;
+      --text-primary: #1f2328;
+      --text-secondary: #656d76;
+      --border-color: #d0d7de;
+      --accent: #0969da;
+      --accent-hover: #0550ae;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .logo-icon {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, var(--accent), #a855f7);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stats {
+      display: flex;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .stat {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .stat-value {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    button {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--border-color);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .pane-header {
+      background: var(--bg-secondary);
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .editor-pane {
+      border-right: 1px solid var(--border-color);
+    }
+
+    textarea {
+      flex: 1;
+      width: 100%;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      border: none;
+      padding: 16px;
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      resize: none;
+      outline: none;
+    }
+
+    textarea::placeholder {
+      color: var(--text-secondary);
+    }
+
+    .preview {
+      flex: 1;
+      padding: 16px 24px;
+      overflow-y: auto;
+      background: var(--bg-primary);
+    }
+
+    /* GitHub-style markdown */
+    .preview h1 {
+      font-size: 2em;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 0.3em;
+      margin: 0 0 16px 0;
+    }
+
+    .preview h2 {
+      font-size: 1.5em;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 0.3em;
+      margin: 24px 0 16px 0;
+    }
+
+    .preview h3 {
+      font-size: 1.25em;
+      margin: 24px 0 16px 0;
+    }
+
+    .preview h4, .preview h5, .preview h6 {
+      margin: 24px 0 16px 0;
+    }
+
+    .preview p {
+      margin: 0 0 16px 0;
+      line-height: 1.6;
+    }
+
+    .preview ul, .preview ol {
+      margin: 0 0 16px 0;
+      padding-left: 2em;
+    }
+
+    .preview li {
+      margin: 4px 0;
+    }
+
+    .preview code {
+      background: var(--bg-tertiary);
+      padding: 0.2em 0.4em;
+      border-radius: 4px;
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 0.9em;
+    }
+
+    .preview pre {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 16px;
+      overflow-x: auto;
+      margin: 0 0 16px 0;
+    }
+
+    .preview pre code {
+      background: none;
+      padding: 0;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .preview blockquote {
+      border-left: 4px solid var(--border-color);
+      padding-left: 16px;
+      margin: 0 0 16px 0;
+      color: var(--text-secondary);
+    }
+
+    .preview a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .preview a:hover {
+      text-decoration: underline;
+    }
+
+    .preview table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 0 0 16px 0;
+    }
+
+    .preview th, .preview td {
+      border: 1px solid var(--border-color);
+      padding: 8px 12px;
+      text-align: left;
+    }
+
+    .preview th {
+      background: var(--bg-secondary);
+      font-weight: 600;
+    }
+
+    .preview hr {
+      border: none;
+      border-top: 1px solid var(--border-color);
+      margin: 24px 0;
+    }
+
+    .preview img {
+      max-width: 100%;
+      border-radius: 6px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--success);
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 1000;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    @media (max-width: 768px) {
+      main {
+        flex-direction: column;
+      }
+
+      .editor-pane {
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+      }
+
+      .pane {
+        min-height: 40vh;
+      }
+
+      .stats {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <div class="logo-icon">C</div>
+      <span>CLAUDE.md Editor</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <span>Words:</span>
+        <span class="stat-value" id="word-count">0</span>
+      </div>
+      <div class="stat">
+        <span>Characters:</span>
+        <span class="stat-value" id="char-count">0</span>
+      </div>
+      <div class="stat">
+        <span>Lines:</span>
+        <span class="stat-value" id="line-count">0</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button onclick="toggleTheme()" id="theme-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"/>
+          <line x1="12" y1="1" x2="12" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="23"/>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+          <line x1="1" y1="12" x2="3" y2="12"/>
+          <line x1="21" y1="12" x2="23" y2="12"/>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+        Theme
+      </button>
+      <button onclick="clearEditor()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+        </svg>
+        Clear
+      </button>
+      <button class="btn-primary" onclick="downloadFile()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+        </svg>
+        Download
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <div class="pane editor-pane">
+      <div class="pane-header">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+          <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+        </svg>
+        Editor
+      </div>
+      <textarea
+        id="editor"
+        placeholder="Start writing your CLAUDE.md here...
+
+# Project Name
+
+Brief description of your project.
+
+## Rules
+
+- Rule 1
+- Rule 2
+
+## Workflow
+
+Describe the workflow here..."
+        spellcheck="false"
+      ></textarea>
+    </div>
+
+    <div class="pane preview-pane">
+      <div class="pane-header">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        Preview
+      </div>
+      <div class="preview" id="preview"></div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast">Downloaded!</div>
+
+  <script>
+    const editor = document.getElementById('editor');
+    const preview = document.getElementById('preview');
+    const wordCount = document.getElementById('word-count');
+    const charCount = document.getElementById('char-count');
+    const lineCount = document.getElementById('line-count');
+    const toast = document.getElementById('toast');
+
+    // Configure marked
+    marked.setOptions({
+      gfm: true,
+      breaks: true
+    });
+
+    // Update preview and stats
+    function updatePreview() {
+      const text = editor.value;
+      preview.innerHTML = marked.parse(text);
+
+      // Update stats
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      const chars = text.length;
+      const lines = text.split('\n').length;
+
+      wordCount.textContent = words;
+      charCount.textContent = chars;
+      lineCount.textContent = lines;
+
+      // Save to localStorage
+      localStorage.setItem('claude-md-content', text);
+    }
+
+    // Load saved content
+    function loadSavedContent() {
+      const saved = localStorage.getItem('claude-md-content');
+      if (saved) {
+        editor.value = saved;
+        updatePreview();
+      }
+    }
+
+    // Theme toggle
+    function toggleTheme() {
+      document.body.classList.toggle('light-theme');
+      const isLight = document.body.classList.contains('light-theme');
+      localStorage.setItem('claude-md-theme', isLight ? 'light' : 'dark');
+    }
+
+    // Load saved theme
+    function loadTheme() {
+      const theme = localStorage.getItem('claude-md-theme');
+      if (theme === 'light') {
+        document.body.classList.add('light-theme');
+      }
+    }
+
+    // Clear editor
+    function clearEditor() {
+      if (confirm('Clear all content?')) {
+        editor.value = '';
+        updatePreview();
+      }
+    }
+
+    // Download file
+    function downloadFile() {
+      const content = editor.value;
+      const blob = new Blob([content], { type: 'text/markdown' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'CLAUDE.md';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      // Show toast
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2000);
+    }
+
+    // Event listeners
+    editor.addEventListener('input', updatePreview);
+
+    // Tab key support
+    editor.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        editor.value = editor.value.substring(0, start) + '  ' + editor.value.substring(end);
+        editor.selectionStart = editor.selectionEnd = start + 2;
+        updatePreview();
+      }
+    });
+
+    // Initialize
+    loadTheme();
+    loadSavedContent();
+  </script>
+</body>
+</html>
